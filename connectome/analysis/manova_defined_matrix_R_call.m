@@ -33,11 +33,13 @@ length_of_sources_of_variation=size(definition_matrix,1);
 try
     vars = [stats_test.group_name,stats_test.subgroup_name]';
     types = [stats_test.variable_type_group,stats_test.variable_type_subgroup]';
-    grouping={strcat('group',num2str(1:size(stats_test.group_name,1))');strcat('subgroup',num2str(1:size(stats_test.subgroup_name,1))')};
+    temp{1}=cellstr(strcat('group',num2str([1:size(stats_test.group_name,2)]')));
+    temp{2}=cellstr(strcat('subgroup',num2str([1:size(stats_test.subgroup_name,2)]')));
+    grouping=vertcat(temp{:});
 catch
     vars = stats_test.group_name;
     types = stats_test.variable_type_group;
-    grouping={strcat('group',num2str(1:size(stats_test.group_name,1))')};
+    grouping={strcat('group',num2str([1:size(stats_test.group_name,2)]'))};
 end
 criteriaTable = table(grouping,vars,types, 'VariableNames', {'grouping_variable','variable','type'});
 

@@ -7,6 +7,7 @@ library(dplyr)
 library(purrr)
 library(car)
 library(conflicted)
+library(lme4)
 
 conflicts_prefer(stats::filter)
 conflicts_prefer(stats::lag)
