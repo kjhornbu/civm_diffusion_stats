@@ -59,10 +59,10 @@ if size(stats_test.matrix{1},2)> length_name_nointeraction_table
     stats_test.matrix{1}=temp_matrix(~matrix_logical_idx);
 end
 
-cont_logical_idx=((name_table.continous==1)')&(name_table.cross_number<=0); %need the non interaction terms for continuous terms
+cont_logical_idx=((name_table.continous==1))&(name_table.cross_number<=0); %need the non interaction terms for continuous terms
 cont_positional_idx=find(cont_logical_idx==1);
 
-random_logical_idx=((name_table.random==1)')&(name_table.cross_number<=0); %need the non interaction terms for Random terms
+random_logical_idx=((name_table.random==1)&(name_table.cross_number<=0)); %need the non interaction terms for Random terms
 random_positional_idx=find(random_logical_idx==1);
 
 num_lines_to_add=size(stats_test.matrix{1},1) + 2;
