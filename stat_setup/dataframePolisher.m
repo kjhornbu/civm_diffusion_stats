@@ -129,7 +129,7 @@ if sum(found_stats)>=1
     end
 
     dataFrame.label_path=df_label_data;
-    found_labels=ismember('label_path',dataFrame.Properties.VariableNames);
+    found_labels=~all(cellfun('isempty',dataFrame.label_path));
     %% Validate polishing worked.
     for n=1:height(dataFrame)
         temp_connectome_data=dataFrame.connectome_obj{n};
