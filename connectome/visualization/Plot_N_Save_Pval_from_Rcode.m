@@ -97,7 +97,8 @@ if size(source_of_variation_entry,1)~=numel(source_of_variation_idx)
         source_of_variation_entry{n}=strrep(source_of_variation_entry{n},'*','x');
         source_of_variation_entry{n}=strrep(source_of_variation_entry{n},':','x');
 
-        if isempty(regexpi(source_of_variation_entry{n},'NaN|NA'))
+        disp(n)
+        if isempty(regexpi(source_of_variation_entry{n},'^(NaN|NA)$'))
 
             size_df=size(Statistical_Test_Result(source_of_variation_idx==n,:),1);
 
@@ -155,6 +156,7 @@ if size(source_of_variation_entry,1)~=numel(source_of_variation_idx)
                 axis([ 0 size_df/2 -2 0])
             end
 
+            disp(n)
             print(fig2,fullfile(save_dir,strcat('RankOrder_Pvalues_across_ROI_LEFTRIGHTSPLIT_for_',source_of_variation_entry{n},'.png')),'-dpng','-r600')
 
         end
