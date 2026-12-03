@@ -7,13 +7,13 @@ straified_dim=1;
 stratified=size(test_criteria,1)==2;
 
 %omnibus embedding
-[regional_paths, global_paths, dataframe] = omnibus_embedding_prelim_processing(dataframe_path, save_dir, ...
+[temp_regional_paths, temp_global_paths, dataframe] = omnibus_embedding_prelim_processing(dataframe_path, save_dir, ...
     group, subgroup,test_criteria, zscore_configuration, ...
     do_binarize, do_mean_subtract, do_ptr, do_augment, find_scale, set_scale);
 
 %Check that number of saved ASE terms are > the total number of terms
-ase_global=civm_read_table(global_paths.ase);
-ase_regional=civm_read_table(regional_paths.ase);
+ase_global=civm_read_table(temp_global_paths.ase);
+ase_regional=civm_read_table(temp_regional_paths.ase);
 ase_param_count_G=numel(column_find(ase_global,'^X[0-9]+$'));
 ase_param_count_R=numel(column_find(ase_regional,'^X[0-9]+$'));
 
@@ -47,9 +47,8 @@ for r=1:height(stats_test_manova.matrix{test_idx})
     max_ase_param_count=min([max_ase_param_count;group_counts]);
 end
 
-
-[regional_paths] = switch_ase_file_on_counts(regional_paths,max_ase_param_count,ase_param_count_R);
-[global_paths] = switch_ase_file_on_counts(global_paths,max_ase_param_count,ase_param_count_G);
+[temp_regional_paths] = switch_ase_file_on_counts(temp_regional_paths,max_ase_param_count,ase_param_count_R);
+[temp_global_paths] = switch_ase_file_on_counts(temp_global_paths,max_ase_param_count,ase_param_count_G);
 
 count_G=min([max_ase_param_count,ase_param_count_R]);
 count_R=min([max_ase_param_count,ase_param_count_G]);
@@ -59,11 +58,11 @@ count_R=min([max_ase_param_count,ase_param_count_G]);
 
 if stratified
     %save the original_paths
-    temp_global=global_paths.ase;
-    temp_regional=regional_paths.ase;
+    temp_global=temp_global_paths.ase;
+    temp_regional=temp_regional_paths.ase;
 
-    ase_global=civm_read_table(global_paths.ase);
-    ase_regional=civm_read_table(regional_paths.ase);
+    ase_global=civm_read_table(temp_global_paths.ase);
+    ase_regional=civm_read_table(temp_regional_paths.ase);
     %We need to know the number of specimen that exist for each stratification
     %type... if only 1 or two specimen of the category cannot do manova. must have manova terms be greater than or equal to the number of parameters selected...
 
@@ -102,7 +101,7 @@ if stratified
 
     for strat=1:numel(global_idx_range)
 
-        [ad,an,ae]=fileparts(regional_paths.ase);
+        [ad,an,ae]=fileparts(temp_regional_paths.ase);
         ase_path=fullfile(ad,stratification_groups_regional{regional_idx_range(strat)});
         ase_file=fullfile(ase_path,strcat(an,ae));
         if ~exist(ase_path,'dir')
@@ -110,9 +109,9 @@ if stratified
         end
         ase_regional_select=ase_regional(group_name_idx_regional==regional_idx_range(strat),:);
         writetable(ase_regional_select, ase_file);
-        regional_paths.ase=ase_file;
+        temp_regional_paths.ase=ase_file;
 
-        [ad,an,ae]=fileparts(global_paths.ase);
+        [ad,an,ae]=fileparts(temp_global_paths.ase);
         ase_path=fullfile(ad,stratification_groups_global{global_idx_range(strat)});
         ase_file=fullfile(ase_path,strcat(an,ae));
         if ~exist(ase_path,'dir')
@@ -120,21 +119,30 @@ if stratified
         end
         ase_global_select=ase_global(group_name_idx_global==global_idx_range(strat),:);
         writetable(ase_global_select, ase_file);
-        global_paths.ase=ase_file;
+        temp_global_paths.ase=ase_file;
 
-        [regional_paths,global_paths] = run_manova_in_R(ase_path,group, subgroup,test_criteria{2},defined_formula, stats_test_manova,regional_paths,global_paths,stratification_groups_global{global_idx_range(strat)});
+        [temp_regional_paths,temp_global_paths] = run_manova_in_R(ase_path,group, subgroup,test_criteria{2},defined_formula, stats_test_manova,temp_regional_paths,temp_global_paths,stratification_groups_global{global_idx_range(strat)});
 
-        regional_paths.ase=temp_regional;
-        global_paths.ase=temp_global;
+        temp_regional_paths.ase=temp_regional;
+        temp_global_paths.ase=temp_global;
 
-        global_interesting_results(ase_path,global_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
-        regional_interesting_results(ase_path,regional_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
+        global_interesting_results(ase_path,temp_global_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
+        regional_interesting_results(ase_path,temp_regional_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
+    
+    regional_paths.(stratification_groups_global{global_idx_range(strat)})=temp_regional_paths;
+    global_paths.(stratification_groups_global{global_idx_range(strat)})=temp_global_paths;
     end
+    %This needs to be adjusted so it keeps all paths for the stratification
+    %data. adds in a '-' for no stratification  or a 'Term' for
+    %stratificaiton. Could I make it so its a struct of structs? 
 else
-    [regional_paths,global_paths] = run_manova_in_R(save_dir,group, subgroup,test_criteria,defined_formula,stats_test_manova,regional_paths,global_paths,'');
+    [temp_regional_paths,temp_global_paths] = run_manova_in_R(save_dir,group, subgroup,test_criteria,defined_formula,stats_test_manova,temp_regional_paths,temp_global_paths,'');
 
-    global_interesting_results(save_dir,global_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
-    regional_interesting_results(save_dir,regional_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
+    global_interesting_results(save_dir,temp_global_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
+    regional_interesting_results(save_dir,temp_regional_paths.pval,pval_threshold); % These do the summary plotting in the case that we stratifiy
+
+    regional_paths.all=temp_regional_paths;
+    global_paths.all=temp_global_paths;
 end
 
 end

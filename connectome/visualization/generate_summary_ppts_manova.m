@@ -1,58 +1,62 @@
-function [] = generate_summary_ppts_manova(summary_dir,Paths_Pval,studyID,user,connectome_outputs,pval_threshold,studymodel,configuration_struct)
+function [] = generate_summary_ppts_manova(summary_dir,Paths_Pval,opts)
+
+%studyID,user,connectome_outputs,pval_threshold,studymodel,configuration_struct)
+
+%opts.studyID,opts.user,opts.connectome_outputs,opts.pvalThreshold,studymodel,configuration_struct)
+
 %% Preliminareies
 import mlreportgen.ppt.*;
 fig_dir_name='summary';
 pvalue_type='pval_BH';
 
-%how does stratification work in omni-manova saving land???
-if strcmp(Paths_Pval.stratification{n},'-')
-    ppt_identity={studyID,scallng(),studymodel};
-else
-    ppt_identity={studyID,scallng(),studymodel,Paths_Pval.stratification{n}};
-end
+for n=1:numel(opts.connectome_outputs)
 
-folder_path=fullfile(summary_dir,fig_dir_name);
- if ~exist(folder_path,'dir')
-     mkdir(folder_path);
- end
+    % Since Omni-Manova considers all stratification at the same time, we
+    % are making it into an over arching foldering within the omni-manova
+    % process
 
- % Get the figures we need to compile for (only group effects) -- in the
- % real name of the data
- all_main_in_model=configuration_struct.model_table.Properties.VariableNames;
- key_effect_idx=~cellfun(@isempty,configuration_struct.test_criteria.GROUP);
- key_effect_name=configuration_struct.test_criteria.Column_Names(key_effect_idx);
+    folder_path=fullfile(summary_dir,opts.connectome_outputs{n},fig_dir_name);
+    if ~exist(folder_path,'dir')
+        mkdir(folder_path);
+    end
 
-%get the GroupN index for each key_effect_name
-for n=1:sum(key_effect_idx)
-    idx=strcmp(configuration_struct.test_criteria.GROUP,num2str(n));
-    key_effect_group_idx=~cellfun(@isempty,regexpi(key_effect_name,configuration_struct.test_criteria.Column_Names(idx)));
-    key_effect_group(n)=find(key_effect_group_idx);
-end
+    temp_Path_Lookup=Paths_Pval.(opts.connectome_outputs{n});
+    [strat,~,~]=unique(temp_Path_Lookup.stratification);
 
-%find all instances where those effects were used (main or interaction)
-for n=1:numel(key_effect_name)
-    select_idx(:,n)=~cellfun(@isempty,regexpi(all_main_in_model,key_effect_name(n)));
-    effect_in_model_idx(:,n)=configuration_struct.model_table.(key_effect_name{n});
-end
+    % Get the data for figures we need to compile for (only group effects) -- in the
+    % real name of the data
 
-% Find the instances of non-Group effects (so you know what you don't want)
-not_group_effects=sum(select_idx,2)==0;
-pos_idx=find(not_group_effects);
+    all_in_model=opts.statistical_model.model_table.Properties.VariableNames;
+    key_effect_idx=~cellfun(@isempty,opts.statistical_model.test_criteria.GROUP);
+    key_effect_positionidx=find(key_effect_idx);
+    key_effect_name=opts.statistical_model.test_criteria.Column_Names(key_effect_idx);
 
-for n=1:numel(pos_idx)
-    not_effect_name=all_main_in_model(pos_idx(n));
-    not_effect_in_model_idx(:,n)=configuration_struct.model_table.(not_effect_name{n});
-end
+    for idx_group=1:numel(key_effect_name)
+        key_effect_number(idx_group)=str2double(opts.statistical_model.test_criteria.GROUP(key_effect_positionidx(idx_group)));
 
-%select only sources that have group effects in them
-sources_to_pick_idx=sum(effect_in_model_idx,2)>0 & sum(not_effect_in_model_idx,2)==0;
-sources_to_pick_pos_idx=find(sources_to_pick_idx);
+    end
 
-for n=1:numel(sources_to_pick_pos_idx)
-    pick_idx=table2array(configuration_struct.model_table(sources_to_pick_pos_idx(n),:))==1; 
-    pick_name{n}=strjoin(all_main_in_model(pick_idx),'x');
+    %find all instances where those effects were used (main or interaction)
+    for n=1:numel(key_effect_name)
+        select_idx(:,n)=~cellfun(@isempty,regexpi(all_in_model,key_effect_name(n)));
+        effect_in_model_idx(:,n)=configuration_struct.model_table.(key_effect_name{n});
+    end
 
-    pick_name_as_Group
+    %% Add in Global Results -- MDS plot -- needs to be prettier?
+    global_mds=civm_read_table(fullfile(summary_dir,opts.connectome_outputs{n},'Global_MDS_0000.csv'));
+
+    for stratification=1:height(strat)
+        % Grab the stratification!
+        if strcmp(strat{stratification},'-')
+            ppt_identity={opts.studyID,opts.statistical_model.wilkinson_notation};
+        else
+            ppt_identity={opts.studyID,opts.statistical_model.wilkinson_notation,strat{stratification}};
+        end
+
+
+
+    end
+
 end
 
 
@@ -64,7 +68,7 @@ else
     summary_date=now;
 end
 
-ppt_name_components={studyID,'Summary_MANOVA',datestr(summary_date,'yyyy-mm-dd')};
+ppt_name_components={opts.studyID,'Summary_MANOVA',datestr(summary_date,'yyyy-mm-dd')};
 omni_analysis_ppt_summary_file=fullfile(folder_path,[strjoin(ppt_name_components,'_'), '.pptx']);
 
 code_dir=fileparts(mfilename('fullpath'));
@@ -79,33 +83,33 @@ end
 
     open(ppt);
 
-for n=1:numel(connectome_outputs)
+for n=1:numel(opts.connectome_outputs)
 
     %% Add Title Slide
 
-    [slidepointer] = title_slide_setup(ppt,ppt_identity,user);
+    [slidepointer] = title_slide_setup(ppt,ppt_identity,opts.user);
 
     %Find data index
-    idx=~cellfun(@isempty,regexpi(Paths_Pval.(connectome_outputs{n}).name,'[Aa]ll'));
+    idx=~cellfun(@isempty,regexpi(Paths_Pval.(opts.connectome_outputs{n}).name,'[Aa]ll'));
     pos_idx=find(idx);
 
     %% Global
     %% Add in Global Results -- Pval -> Make an MANOVA Table?
 
     %open the global pval stats
-    global_pval_table=civm_read_table(Paths_Pval.(connectome_outputs{n}).global{pos_idx});
+    global_pval_table=civm_read_table(Paths_Pval.(opts.connectome_outputs{n}).global{pos_idx});
     [slidepointer]=make_global_pval_suummary_table(ppt,global_pval_table);
 
     %% Add in Global Results -- MDS plot -- needs to be prettier?
 
-    global_mds=civm_read_table(fullfile(summary_dir,connectome_outputs{n},'Global_MDS_0000.csv'))
+    global_mds=civm_read_table(fullfile(summary_dir,opts.connectome_outputs{n},'Global_MDS_0000.csv'))
     for pick=1:numel(pick_name)
 
     end
     
     %% Regional
-    regional_pval_table=civm_read_table(Paths_Pval.(connectome_outputs{n}).regional{pos_idx});
-    [slidepointer] = make_regional_pval_summary(ppt,studymodel,regional_pval_table,pvalue_type,pval_threshold);
+    regional_pval_table=civm_read_table(Paths_Pval.(opts.connectome_outputs{n}).regional{pos_idx});
+    [slidepointer] = make_regional_pval_summary(ppt,opts.statistical_model.wilkinson_notation,regional_pval_table,pvalue_type,opts.pvalThreshold);
 
     for sov=1:n
         %% Add in Regional Results -- 1 remove?

@@ -84,17 +84,25 @@ else
         
         [regional_paths,global_paths]=full_omni_manova_process(opts.dataframePath,o_dir,opts.statistical_model.group, opts.statistical_model.subgroup,opts.statistical_model.model_layout,opts.statistical_model.test_remove_criteria,opts.statistical_model.wilkinson_notation, opts.statistical_model.stats_test_connectome,opts.connectome_set_do_binarize, opts.connectome_set_do_mean_subtract, opts.connectome_set_do_ptr, opts.connectome_set_do_augment, find_scale, set_scale,opts.pvalThreshold);
 
-        %placed back inside the full_omni_manova process -- to allow
-        %for stratification summarizing
-        % global_interesting_results(o_dir,global_paths.pval,opts.pvalThreshold); % These are doing the summary plottign here
-        % regional_interesting_results(o_dir,regional_paths.pval,opts.pvalThreshold); % These are doing the summary plottign here
-
         % Need to figure out how this is done for the scalar data...
 
-        Paths_Pval.(opts.connectome_outputs{n}).name{1}='All';
-        Paths_Pval.(opts.connectome_outputs{n}).regional{1}=regional_paths.pval;
-        Paths_Pval.(opts.connectome_outputs{n}).global{1}=global_paths.pval;
+        stratification=fieldnames(regional_paths);
+        check_stratification=cellfun(@isempty,regexpi(stratification,'^(all)$'));
+
+        for strat_loop=1:size(stratification,1)
+            Paths_Pval.(opts.connectome_outputs{n}).name{strat_loop}='All';
+
+            Paths_Pval.(opts.connectome_outputs{n}).regional{strat_loop}=regional_paths.(stratification{strat_loop}).pval;
+            Paths_Pval.(opts.connectome_outputs{n}).global{strat_loop}=global_paths.(stratification{strat_loop}).pval;
+            if check_stratification(strat_loop)
+                Paths_Pval.(opts.connectome_outputs{n}).stratification{strat_loop}=stratification{strat_loop};
+            else
+                Paths_Pval.(opts.connectome_outputs{n}).stratification{strat_loop}='-';
+            end
+        end
     end
+   
+    save(fullfile(save_cnt,'Pval_Paths.mat'),'Paths_Pval')
 
     t_omni=toc(t_start);
     % have some sort of check of the memory requirements so that it won't
@@ -179,34 +187,60 @@ else
                         remove1_dataframe=fulldataFrame;
                     end
 
-                    parfor s=1:num_specimen
+                    rm_name  = cell(num_specimen, 1);
+                    rm_strat = cell(num_specimen, 1);
+                    rm_reg   = cell(num_specimen, 1);
+                    rm_glob  = cell(num_specimen, 1);
 
-                        [regional_paths,global_paths]=full_omni_manova_process(param_list_1_rm{s}{:});
+                    parfor s = 1:num_specimen
 
-                        name{s}=strcat('No_',removed_specimen{s});
-                        regional_path{s}=regional_paths.pval;
-                        global_path{s}=global_paths.pval;
+                        [regional_paths, global_paths] = full_omni_manova_process(param_list_1_rm{s}{:});
+
+                        stratification       = fieldnames(regional_paths);
+                        check_stratification = cellfun(@isempty, regexpi(stratification, '^(all)$'));
+                        n_strat              = size(stratification, 1);
+
+                        name_s  = cell(1, n_strat);
+                        strat_s = cell(1, n_strat);
+                        reg_s   = cell(1, n_strat);
+                        glob_s  = cell(1, n_strat);
+
+                        for strat_loop = 1:n_strat
+                            name_s{strat_loop} = strcat('No_', removed_specimen{s});
+                            reg_s{strat_loop}  = regional_paths.(stratification{strat_loop}).pval;
+                            glob_s{strat_loop} = global_paths.(stratification{strat_loop}).pval;
+                            if check_stratification(strat_loop)
+                                strat_s{strat_loop} = stratification{strat_loop};
+                            else
+                                strat_s{strat_loop} = '-';
+                            end
+                        end
+
+                        rm_name{s}  = name_s;
+                        rm_strat{s} = strat_s;
+                        rm_reg{s}   = reg_s;
+                        rm_glob{s}  = glob_s;
                     end
 
-                    try
-                        Paths_Pval.(opts.connectome_outputs{n}).name((1:numel(name))+1)=name;
-                        Paths_Pval.(opts.connectome_outputs{n}).regional((1:numel(name))+1)=regional_path;
-                        Paths_Pval.(opts.connectome_outputs{n}).global((1:numel(name))+1)=global_path;
-                    catch
-                        disp(n)
-                        keyboard;
-                    end
+                    % Add the one-remove rows after the 'All' rows already in Paths_Pval
+                    Paths_Pval.(opts.connectome_outputs{n}).name           = [Paths_Pval.(opts.connectome_outputs{n}).name,           rm_name{:}];
+                    Paths_Pval.(opts.connectome_outputs{n}).stratification = [Paths_Pval.(opts.connectome_outputs{n}).stratification, rm_strat{:}];
+                    Paths_Pval.(opts.connectome_outputs{n}).regional       = [Paths_Pval.(opts.connectome_outputs{n}).regional,       rm_reg{:}];
+                    Paths_Pval.(opts.connectome_outputs{n}).global         = [Paths_Pval.(opts.connectome_outputs{n}).global,         rm_glob{:}];
+
                 end
                 t_oneremove=toc(t_start_remove);
                 fprintf('One remove actually took, %g minutes estimate was %g minutes\n',t_oneremove/60,total_est_time_1rm);
 
                 save(fullfile(save_cnt,'Pval_Paths.mat'),'Paths_Pval')
+
                 try
                     [Sig_Among_1RM_global_paths] = global_one_remove_compile(save_cnt,opts.connectome_outputs,Paths_Pval,opts.pvalThreshold);
                     [Sig_Among_1RM_regional_paths] = regional_one_remove_compile(save_cnt,opts.connectome_outputs,Paths_Pval,opts.pvalThreshold);
                 catch
                     keyboard;
                 end
+
                 global_one_remove_plot(save_cnt,dataframe,Sig_Among_1RM_global_paths);
                 for n=1:numel(Sig_Among_1RM_regional_paths)
                     regional_one_remove_plot(save_cnt,dataframe,Sig_Among_1RM_regional_paths{n});
@@ -227,8 +261,8 @@ else
 
     %% TO DO: Summary PPt for Connectomes
 
-    %generate_summary_ppts_manova(save_cnt,Paths_Pval,studyID,user,opts.connectome_outputs,opts.pvalThreshold,studymodel,configuration_struct)
-
+    generate_summary_ppts_manova(save_cnt,Paths_Pval,opts);
+    
     opts.Connectome_Sheet_Path_csv=fullfile(save_cnt,'Pval_Paths.mat');
 end
 
