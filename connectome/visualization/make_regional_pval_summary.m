@@ -1,4 +1,4 @@
-function [slidedata] = make_regional_pval_summary(ppt,studymodel,regional_pval_table,threshold_type,pval_threshold)
+function [slidedata] = make_regional_pval_summary(ppt,studymodel,compare_image,regional_pval_table,threshold_type,pval_threshold)
 import mlreportgen.ppt.*;
 
 All_Sources_In_System=strsplit(studymodel,'+');
@@ -18,8 +18,11 @@ for n=1:numel(All_Sources_In_System)
     summary_table.(Sig_Label_LargeEffect)(n) = sum(regional_pval_table.(threshold_type)(and(logical_source_entries,logical_effect_entries))<pval_threshold);
 end
 
-slidedata = add(ppt,"Title and Content");
+slidedata = add(ppt,"Two Content");
 replace(slidedata,"Title",title);
-replaces(slidedata,"Content",summary_table);
+
+picture = Picture(compare_image);
+replace(slidedata,"Left Content",picture);
+replace(slidedata,"Right Content",summary_table);
 
 end

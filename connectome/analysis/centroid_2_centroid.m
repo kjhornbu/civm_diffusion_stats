@@ -29,18 +29,20 @@ else
     vertex_idx=ones(data_height,1);
 end
 
-% for n=1:sum(logical_X_finder)
-%     s_X(n)=std(Data.(strcat('X',num2str(n))));
-% end
 
-[~,group_name_hold,group_name_idx_hold] = find_group_information_from_groupingcriteria(Data,groups_to_hold);
 [~,group_name_compare,group_name_idx_compare] = find_group_information_from_groupingcriteria(Data,groups_to_compare);
 
-if numel(group_name_compare)>2 && ~exist('compare_setting','var')
-    error('We cannot measure centroid to centroid when we have more than 2 delineations for the compare group(s) across the hold condition(s) and no information of how to use those delineations.');
-else
-    groups_to_hold_idx=group_name_idx_hold==1:numel(group_name_hold)';
-    %groups_to_compare_idx=group_name_idx_compare==1:numel(group_name_compare)';
+%if you aren't stratifying you don't stratify the data.
+if ~isempty(groups_to_hold)
+    [~,group_name_hold,group_name_idx_hold] = find_group_information_from_groupingcriteria(Data,groups_to_hold);
+
+    if numel(group_name_compare)>2 && ~exist('compare_setting','var')
+        error('We cannot measure centroid to centroid when we have more than 2 delineations for the compare group(s) across the hold condition(s) and no information of how to use those delineations.');
+    else
+        groups_to_hold_idx=group_name_idx_hold==1:numel(group_name_hold)';
+        %groups_to_compare_idx=group_name_idx_compare==1:numel(group_name_compare)';
+    end
+
 end
 
 %in the case that we have many compare groups to use we only want to look
@@ -109,35 +111,37 @@ for p=1:width(groups_idx)
     end
 end
 
-for o=1:width(groups_to_hold_idx)
-    for p=1:width(groups_idx)
-        for n = 1:numel(vertex)
-            for m = 1:sum(logical_X_finder)
-                coordinate=and(and(groups_to_hold_idx(:,o),vertex_idx==n),groups_idx(:,p));
-                coordinate_positional=find(coordinate);
-                temp_data=Data.(strcat('X',num2str(m)))(coordinate);
+if ~isempty(groups_to_hold)
+    for o=1:width(groups_to_hold_idx)
+        for p=1:width(groups_idx)
+            for n = 1:numel(vertex)
+                for m = 1:sum(logical_X_finder)
+                    coordinate=and(and(groups_to_hold_idx(:,o),vertex_idx==n),groups_idx(:,p));
+                    coordinate_positional=find(coordinate);
+                    temp_data=Data.(strcat('X',num2str(m)))(coordinate);
 
-                output.hold(count_n)=group_name_hold(o);
-                output.compare(count_n)=group_name_compare(p);
-                output.GroupCount(count_n)=numel(coordinate_positional);
-                if numel(vertex)~=1
-                    output.vertex(count_n)=vertex(n);
-                    if vertex(n)>180
-                        output.ROI(count_n)=vertex(n)-180+1000;
-                    else
-                        output.ROI(count_n)=vertex(n);
+                    output.hold(count_n)=group_name_hold(o);
+                    output.compare(count_n)=group_name_compare(p);
+                    output.GroupCount(count_n)=numel(coordinate_positional);
+                    if numel(vertex)~=1
+                        output.vertex(count_n)=vertex(n);
+                        if vertex(n)>180
+                            output.ROI(count_n)=vertex(n)-180+1000;
+                        else
+                            output.ROI(count_n)=vertex(n);
+                        end
                     end
+
+                    output.(strcat('raw_X',num2str(m),'_mean'))(count_n)=mean(temp_data,'omitnan');
+                    output.(strcat('raw_X',num2str(m),'_std'))(count_n)=std(temp_data,'omitnan');
+
+                    output.(strcat('Scaling_Term_X',num2str(m)))(count_n)=s_X(m,n);
+
+                    output.(strcat('scaled_X',num2str(m),'_mean'))(count_n)=mean(temp_data./s_X(m,n),'omitnan');
+                    output.(strcat('scaled_X',num2str(m),'_std'))(count_n)=std(temp_data./s_X(m,n),'omitnan');
                 end
-
-                output.(strcat('raw_X',num2str(m),'_mean'))(count_n)=mean(temp_data,'omitnan');
-                output.(strcat('raw_X',num2str(m),'_std'))(count_n)=std(temp_data,'omitnan');
-
-                output.(strcat('Scaling_Term_X',num2str(m)))(count_n)=s_X(m,n);
-
-                output.(strcat('scaled_X',num2str(m),'_mean'))(count_n)=mean(temp_data./s_X(m,n),'omitnan');
-                output.(strcat('scaled_X',num2str(m),'_std'))(count_n)=std(temp_data./s_X(m,n),'omitnan');
+                count_n=count_n+1;
             end
-            count_n=count_n+1;
         end
     end
 end

@@ -4,6 +4,17 @@ function [] = generate_summary_ppts_manova(summary_dir,Paths_Pval,opts)
 
 %opts.studyID,opts.user,opts.connectome_outputs,opts.pvalThreshold,studymodel,configuration_struct)
 
+%Color and Shape Setup for a 4 level system. Would need more if have more. 
+face_color=[0.4660 0.6740 0.188;...
+    1 1 1;...
+    0.8353, 0.3686, 0.0000;...
+    1 1 1];
+edge_color=[1 1 1;...
+    0.4940 0.1840 0.5560;...
+    1 1 1;...
+    0.0000, 0.4471, 0.6980];
+shape={'o','o', 's' 's'};
+
 %% Preliminareies
 import mlreportgen.ppt.*;
 fig_dir_name='summary';
@@ -33,37 +44,73 @@ for n=1:numel(opts.connectome_outputs)
 
     for idx_group=1:numel(key_effect_name)
         key_effect_number(idx_group)=str2double(opts.statistical_model.test_criteria.GROUP(key_effect_positionidx(idx_group)));
-
     end
 
-    %find all instances where those effects were used (main or interaction)
-    for n=1:numel(key_effect_name)
-        select_idx(:,n)=~cellfun(@isempty,regexpi(all_in_model,key_effect_name(n)));
-        effect_in_model_idx(:,n)=configuration_struct.model_table.(key_effect_name{n});
+    for stratification=1:height(strat)
+    %% Grab the stratification!
+
+    if strcmp(strat{stratification},'-')
+        ppt_identity={opts.studyID,opts.statistical_model.wilkinson_notation};
+        stratificaiton={};
+    else
+        ppt_identity={opts.studyID,opts.statistical_model.wilkinson_notation,strat{stratification}};
+        keyboard; % Need to actually put the group1 etc here not the term we are stratifying on because we are messing up by doing that?
+        stratificaiton=strat{stratification};
     end
 
     %% Add in Global Results -- MDS plot -- needs to be prettier?
     global_mds=civm_read_table(fullfile(summary_dir,opts.connectome_outputs{n},'Global_MDS_0000.csv'));
 
-    for stratification=1:height(strat)
-        % Grab the stratification!
-        if strcmp(strat{stratification},'-')
-            ppt_identity={opts.studyID,opts.statistical_model.wilkinson_notation};
-        else
-            ppt_identity={opts.studyID,opts.statistical_model.wilkinson_notation,strat{stratification}};
+    for group_num=1:numel(key_effect_number)
+        filter_field=strcat('group',num2str(key_effect_number(group_num)));
+
+        [value,~,idx]=unique(global_mds.(filter_field));
+
+        [output,s_X] = centroid_2_centroid(global_mds,list2cell(filter_field),stratificaiton);
+
+        f=figure;
+        set(gcf,'PaperUnits', 'inches','PaperPosition',[0 0 1 1]*3.3*(72/96));
+        set(gca, 'fontsize',6*(72/96));
+        hold on
+        box on
+
+        for data_selection=1:numel(value)
+            temp_data=global_mds(idx==data_selection,:);
+            plot(temp_data.X1/s_X(1),temp_data.X2/s_X(2),shape{data_selection},'MarkerFaceColor', face_color(data_selection,:),'MarkerEdgeColor',edge_color(data_selection,:),'MarkerSize',6);
         end
 
+        
+        for data_selection=1:numel(value)
+              plot(output.scaled_X1_mean(data_selection),output.scaled_X2_mean(data_selection),'k*');
+        end
 
+        for data_selection=1:numel(value)-1
+              plot([output.scaled_X1_mean(data_selection) output.scaled_X1_mean(data_selection+1)],[output.scaled_X2_mean(data_selection) output.scaled_X2_mean(data_selection+1)],'k',LineWidth=2);
+        end
 
+       legend(value,'Location','northoutside','Orientation','horizontal')
+
+        title(sprintf('%0.2f',output.scaled_distance(1)))
+
+        xlabel('STD Dev Dim 1');
+        ylabel('STD Dev Dim 2');
+
+        fig_save{group_num}=fullfile(summary_dir,opts.connectome_outputs{n},strcat(filter_field,'_2D_MDS_0000'));
+
+        axis([-3 3 -3 3]);
+
+        print(f,strcat(fig_save{group_num},'.svg'),'-dsvg','-vector');
+        print(f,strcat(fig_save{group_num},'.png'),'-dpng','-r600');
+    end
     end
 
 end
 
-
 %% Start Powerpoint
 f_info=dir(folder_path);
 if ~isempty(f_info)
-    summary_date=datetime(f_info.date);
+    temp=f_info.date;
+    summary_date=datetime(temp);
 else
     summary_date=now;
 end
@@ -94,22 +141,17 @@ for n=1:numel(opts.connectome_outputs)
     pos_idx=find(idx);
 
     %% Global
-    %% Add in Global Results -- Pval -> Make an MANOVA Table?
+    %% Add in Global Results
 
-    %open the global pval stats
-    global_pval_table=civm_read_table(Paths_Pval.(opts.connectome_outputs{n}).global{pos_idx});
-    [slidepointer]=make_global_pval_suummary_table(ppt,global_pval_table);
+    %grab the image of the MDS plot from Group1 and plot the side by side
+    %comparision of Global pvalues with/without large effects.
+    compare_image={strcat(fig_save{1},'.png'),fullfile(summary_dir,opts.connectome_outputs{n},stratification{strat},'png','Global_SignificantSource_Significant+LargeEffectSource.png')};
+    [slidepointer] = global_summary_slide_setup(ppt,opts.statistical_model.wilkinson_notation,compare_image);
 
-    %% Add in Global Results -- MDS plot -- needs to be prettier?
-
-    global_mds=civm_read_table(fullfile(summary_dir,opts.connectome_outputs{n},'Global_MDS_0000.csv'))
-    for pick=1:numel(pick_name)
-
-    end
-    
     %% Regional
     regional_pval_table=civm_read_table(Paths_Pval.(opts.connectome_outputs{n}).regional{pos_idx});
-    [slidepointer] = make_regional_pval_summary(ppt,opts.statistical_model.wilkinson_notation,regional_pval_table,pvalue_type,opts.pvalThreshold);
+    compare_image={fullfile(summary_dir,opts.connectome_outputs{n},stratification{strat},'png','Regional_Significant+LargeEffectSource.png')};
+    [slidepointer] = make_regional_pval_summary(ppt,opts.statistical_model.wilkinson_notation,compare_image,regional_pval_table,pvalue_type,opts.pvalThreshold);
 
     for sov=1:n
         %% Add in Regional Results -- 1 remove?
