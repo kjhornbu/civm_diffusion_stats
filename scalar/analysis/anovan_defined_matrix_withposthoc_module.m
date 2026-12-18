@@ -69,6 +69,9 @@ num_lines_to_add=size(stats_test.matrix{1},1) + 2;
 harmonic_puller=logical(ones(size(name_table,1),1));
 
 nesting_terms=double(table2array(stats_test.nest_model));
+data_lut_idx=~cellfun(@isempty,regexpi(stats_test.nest_model.Properties.VariableNames,strcat('^(',strjoin(group_types_no_interaction,'|'),')$')));
+
+nesting_terms=nesting_terms(data_lut_idx,data_lut_idx);
 
 for d_idx=1:numel(data_idx)
     multi_compare_single_contrast(1)=multi_compare_template;

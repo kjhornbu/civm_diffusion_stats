@@ -1,9 +1,7 @@
-function [slidedata] = make_regional_pval_summary(ppt,studymodel,compare_image,regional_pval_table,threshold_type,pval_threshold)
+function [slidedata] = make_regional_pval_summary(ppt,stratification_name,studymodel,compare_image,regional_pval_table,threshold_type,pval_threshold)
 import mlreportgen.ppt.*;
 
 All_Sources_In_System=strsplit(studymodel,'+');
-
-title=strjoin({'Regional: ',studymodel},'');
 large_effect_cohenF2 = 0.35;
 
 summary_table=table;
@@ -19,10 +17,9 @@ for n=1:numel(All_Sources_In_System)
 end
 
 slidedata = add(ppt,"Two Content");
-replace(slidedata,"Title",title);
+replace(slidedata,"Title",strcat('Regional-',32,stratification_name));
 
-picture = Picture(compare_image);
+picture = Picture(compare_image{1});
 replace(slidedata,"Left Content",picture);
 replace(slidedata,"Right Content",summary_table);
-
 end
