@@ -5,11 +5,12 @@ if strcmp(hostname,'blackbox')
     %this is James Computer -- Its special because Linux.
    font='Liberation Mono'; 
 else
-   warning('ontology_plotting font is supposed to be fixed width. You should check the ontology fonts in the SVG at least the first time and update this code accordingly.');
+   % commented out because it has been working on CTX04 and I'm having a
+   % hard time tracking down the errors here.
+  % warning('ontology_plotting font is supposed to be fixed width. You should check the ontology fonts in the SVG at least the first time and update this code accordingly.');
 end
 
 %% 
-
 % out.pdf is the 'true' output of the function right now, using inkscape to
 % convert to both svg and png. svg is a required and expected output
 [p,n,~]=fileparts(filename);
@@ -23,15 +24,24 @@ end
 %% Ontology Offset && keep in fig
 % What region becomes the new parent
 parent_table=layout_table( row_find(layout_table,'GN_Symbol',parent_regex), :);
-if height(parent_table)==1
-    layout_table.keep_in_figure = layout_table.ontology_order_ROI(:,parent_table.ontology_level+1) == parent_table.ROI;
 
+A=layout_table.ontology_order_ROI;
+ontology_order_ROI=vertcat(A{:});
+
+if height(parent_table)==1
+    % The save and redo makes the cell array weird which has problems
+    % opening this data. grab the data and re-load the proper way.
+
+    
+
+    layout_table.keep_in_figure = ontology_order_ROI(:,parent_table.ontology_level+1) == parent_table.ROI;
     layout_table.ontology_level = layout_table.ontology_level - (parent_table.ontology_level+1);
     layout_table.start_of_bar = layout_table.start_of_bar - parent_table.start_of_bar;
 else
     assert( numel(unique(parent_table.ontology_level))==1, ...
         'All Main Parents described for within a single figure must be on same ontology level.')
-    c=ismember(layout_table.ontology_order_ROI,parent_table.ROI);
+    %c=ismember(layout_table.ontology_order_ROI,parent_table.ROI);
+    c=ismember(ontology_order_ROI,parent_table.ROI);
     child=sum(c,2);
     parents=ismember(layout_table.ROI,parent_table.ROI);
     layout_table.keep_in_figure = parents|child;
@@ -112,10 +122,17 @@ for level=used_levels(:)'
             entry_text='---';
         end
     
-        lut_row=row_find(color_LUT,'GN_Symbol',layout_table.GN_Symbol(idx_e));
-        if ~isempty(lut_row)
-            entry_color = [ color_LUT.c_r(lut_row), color_LUT.c_g(lut_row), color_LUT.c_b(lut_row), color_LUT.c_a(lut_row) ];
-            entry_color = entry_color / 255;
+        term_CHECK=layout_table.GN_Symbol(idx_e);
+
+        if ~isempty(term_CHECK{:})
+            lut_row=row_find(color_LUT,'GN_Symbol',layout_table.GN_Symbol(idx_e));
+
+            if ~isempty(lut_row)
+                entry_color = [ color_LUT.c_r(lut_row), color_LUT.c_g(lut_row), color_LUT.c_b(lut_row), color_LUT.c_a(lut_row) ];
+                entry_color = entry_color / 255;
+            else
+                entry_color=[1 1 1 1];
+            end
         else
             entry_color=[1 1 1 1];
         end
